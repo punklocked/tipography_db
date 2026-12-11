@@ -1,0 +1,42 @@
+
+DECLARE @DateFrom DATE = '2026-10-01';
+DECLARE @DateTo DATE = '2026-12-31';
+
+WITH UnpaidOrders AS
+(
+    SELECT
+        o.IDOrder,
+        o.IDChet,
+        o.Quantity,
+        p.Price * o.Quantity * (1 - dis.DiscountPercent / 100.0) AS OrderSum,
+        CASE
+            WHEN c.IDChet IS NULL
+                THEN p.Price * o.Quantity * (1 - dis.DiscountPercent / 100.0)
+            ELSE c.Summary - c.PaidAmount
+        END AS Debt
+    FROM [Order] o
+    JOIN CehProducts cp ON o.IDCP = cp.IDCP
+    JOIN Product p ON cp.IDProduct = p.IDProduct
+    JOIN Discount dis ON o.IDDiscount = dis.IDDiscount
+    LEFT JOIN Chet c ON o.IDChet = c.IDChet
+    WHERE o.OrderDate >= @DateFrom
+      AND o.OrderDate < DATEADD(DAY, 1, @DateTo)
+      AND (c.IDChet IS NULL OR c.Summary > c.PaidAmount)
+),
+InvoiceDebt AS
+(
+    SELECT IDChet, MAX(Debt) AS Debt
+    FROM UnpaidOrders
+    WHERE IDChet IS NOT NULL
+    GROUP BY IDChet
+)
+SELECT
+    COUNT(*) AS OrdersCount,
+    SUM(Quantity) AS TotalQuantity,
+    SUM(OrderSum) AS TotalOrderSum,
+    (SELECT ISNULL(SUM(Debt), 0) FROM InvoiceDebt)
+    +
+    (SELECT ISNULL(SUM(OrderSum), 0)
+     FROM UnpaidOrders
+     WHERE IDChet IS NULL) AS TotalDebt
+FROM UnpaidOrders;
