@@ -1,0 +1,57 @@
+SELECT
+    c.IDChet,
+    cu.NameCustomer,
+    d.IDDogovor,
+    o.IDOrder,
+    p.NameProduct,
+    o.Quantity,
+    o.PaymentType,
+    c.Summary,
+    c.PaidAmount,
+    c.Summary - c.PaidAmount AS Debt
+FROM Chet c
+JOIN Dogovor d ON c.IDDogovor = d.IDDogovor
+JOIN Customer cu ON d.IDCustomer = cu.IDCustomer
+JOIN [Order] o ON o.IDChet = c.IDChet
+JOIN CehProducts cp ON o.IDCP = cp.IDCP
+JOIN Product p ON cp.IDProduct = p.IDProduct
+WHERE c.IDDogovor IS NOT NULL
+  AND c.IDOrder IS NULL;
+
+SELECT
+    c.IDChet,
+    cu.NameCustomer,
+    d.IDDogovor,
+    o.IDOrder,
+    p.NameProduct,
+    o.Quantity,
+    o.PaymentType,
+    c.Summary,
+    c.PaidAmount,
+    c.Summary - c.PaidAmount AS Debt
+FROM Chet c
+JOIN [Order] o ON c.IDOrder = o.IDOrder
+JOIN Dogovor d ON o.IDDogovor = d.IDDogovor
+JOIN Customer cu ON d.IDCustomer = cu.IDCustomer
+JOIN CehProducts cp ON o.IDCP = cp.IDCP
+JOIN Product p ON cp.IDProduct = p.IDProduct
+WHERE c.IDOrder IS NOT NULL
+  AND c.IDDogovor IS NULL;
+
+SELECT
+    cu.NameCustomer,
+    d.IDDogovor,
+    o.IDOrder,
+    p.NameProduct,
+    o.Quantity,
+    o.PaymentType,
+    p.Price * o.Quantity *
+        (1 - dis.DiscountPercent / 100.0) AS OrderSum,
+    o.OrderDate
+FROM [Order] o
+JOIN Dogovor d ON o.IDDogovor = d.IDDogovor
+JOIN Customer cu ON d.IDCustomer = cu.IDCustomer
+JOIN CehProducts cp ON o.IDCP = cp.IDCP
+JOIN Product p ON cp.IDProduct = p.IDProduct
+JOIN Discount dis ON o.IDDiscount = dis.IDDiscount
+WHERE o.IDChet IS NULL;
