@@ -1,0 +1,79 @@
+
+USE NabrodovTipography;
+GO
+
+-- Типы продукции
+INSERT INTO ProductType (NameType, DescType)
+VALUES
+(N'Бумажная продукция', N'Изделия из бумаги'),
+(N'Печатная продукция', N'Печатные изделия');
+
+-- Товары
+INSERT INTO Product (NameProduct, IDType, Price, Color, Material)
+VALUES
+(N'Бумага А4', 1, 5.00, N'Белый', N'Бумага'),
+(N'Визитки', 2, 2.00, N'Разные', N'Картон'),
+(N'Брошюры', 2, 15.00, N'Цветные', N'Бумага');
+
+-- Цех
+INSERT INTO Ceh (NameCeh, BossCeh, PhoneCeh)
+VALUES (N'Печатный цех', N'Иванов И.И.', N'89001234567');
+
+-- Продукция цеха
+INSERT INTO CehProducts (IDCeh, IDProduct)
+VALUES (1, 1), (1, 2), (1, 3);
+
+-- Скидки
+INSERT INTO Discount (MinQuantity, MaxQuantity, DiscountPercent)
+VALUES
+(1, 499, 0),
+(500, 999, 5),
+(1000, NULL, 10);
+
+-- Клиенты
+INSERT INTO Customer (NameCustomer, AddressCustomer)
+VALUES
+(N'Иванов Иван', N'Пушкин 7'),
+(N'Петров Петр', N'Ленина 12'),
+(N'Сидоров Алексей', N'Мира 5');
+
+-- Договоры
+INSERT INTO Dogovor (IDCustomer, CreateDate, CompletionDate)
+VALUES
+(1, '2026-10-01', '2026-12-30'),
+(2, '2026-10-05', '2026-12-20'),
+(3, '2026-11-01', '2027-01-15');
+
+-- Заказы
+-- Сначала все заказы создаются без счетов
+
+INSERT INTO [Order]
+(IDDogovor, IDCP, IDDiscount, IDChet, Quantity, PaymentSent, OrderDate)
+VALUES
+(1, 1, 3, NULL, 1000, 0, '2026-10-10'),
+(1, 2, 2, NULL, 500, 0, '2026-10-10'),
+(1, 3, 1, NULL, 100, 0, '2026-11-15'),
+(2, 1, 3, NULL, 2000, 1, '2026-10-20'),
+(3, 3, 1, NULL, 200, 0, '2026-11-20');
+
+-- Счета
+INSERT INTO Chet (IDOrder, IDDogovor, Summary, PaidAmount, ChetDate)
+VALUES
+(NULL, 1, 5650.00, 2000.00, '2026-10-11'),
+(NULL, 2, 10000.00, 10000.00, '2026-10-21'),
+(5, NULL, 3000.00, 500.00, '2026-11-21');
+
+-- Привязка заказов к счетам
+UPDATE [Order]
+SET IDChet = 1
+WHERE IDOrder IN (1, 2);
+
+UPDATE [Order]
+SET IDChet = 2
+WHERE IDOrder = 4;
+
+UPDATE [Order]
+SET IDChet = 3
+WHERE IDOrder = 5;
+
+GO
