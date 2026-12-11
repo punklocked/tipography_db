@@ -1,0 +1,35 @@
+
+DECLARE @DateFrom DATE = '2026-10-01';
+DECLARE @DateTo DATE = '2026-12-31';
+
+SELECT
+    c.IDChet,
+    cu.NameCustomer,
+    d.IDDogovor,
+    o.IDOrder,
+    p.NameProduct,
+    o.Quantity,
+    p.Price * o.Quantity * (1 - dis.DiscountPercent / 100.0) AS OrderSum,
+    c.Summary AS ChetSum,
+    ISNULL(c.PaidAmount, 0) AS PaidAmount,
+    CASE
+        WHEN c.IDChet IS NULL
+            THEN p.Price * o.Quantity * (1 - dis.DiscountPercent / 100.0)
+        ELSE c.Summary - c.PaidAmount
+    END AS Debt,
+    CASE
+        WHEN c.IDChet IS NULL THEN N'Счёт не выставлен'
+        WHEN c.IDDogovor IS NULL THEN N'Отдельный счёт'
+        ELSE N'Счёт по договору'
+    END AS ChetType
+FROM [Order] o
+JOIN Dogovor d ON o.IDDogovor = d.IDDogovor
+JOIN Customer cu ON d.IDCustomer = cu.IDCustomer
+JOIN CehProducts cp ON o.IDCP = cp.IDCP
+JOIN Product p ON cp.IDProduct = p.IDProduct
+JOIN Discount dis ON o.IDDiscount = dis.IDDiscount
+LEFT JOIN Chet c ON o.IDChet = c.IDChet
+WHERE o.OrderDate >= @DateFrom
+  AND o.OrderDate < DATEADD(DAY, 1, @DateTo)
+  AND (c.IDChet IS NULL OR c.Summary > c.PaidAmount)
+ORDER BY d.IDDogovor, o.IDOrder;
