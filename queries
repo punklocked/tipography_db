@@ -55,3 +55,44 @@ JOIN CehProducts cp ON o.IDCP = cp.IDCP
 JOIN Product p ON cp.IDProduct = p.IDProduct
 JOIN Discount dis ON o.IDDiscount = dis.IDDiscount
 WHERE o.IDChet IS NULL;
+
+DECLARE @DateFrom DATE = '2026-10-01';
+DECLARE @DateTo DATE = '2026-12-31';
+
+SELECT
+    c.IDCeh,
+    c.NameCeh,
+    COUNT(o.IDOrder) AS OrdersCount,
+    ISNULL(SUM(o.Quantity), 0) AS TotalProducts,
+    COUNT(DISTINCT p.IDProduct) AS DifferentProducts,
+
+    ISNULL(SUM(
+        p.Price * o.Quantity *
+        (1 - dis.DiscountPercent / 100.0)
+    ), 0) AS TotalRevenue,
+
+    ISNULL(AVG(
+        p.Price * o.Quantity *
+        (1 - dis.DiscountPercent / 100.0)
+    ), 0) AS AverageOrderSum,
+
+    SUM(CASE
+        WHEN o.PaymentType = N'Наличные' THEN 1
+        ELSE 0
+    END) AS CashOrders,
+
+    SUM(CASE
+        WHEN o.PaymentType = N'Безналичный' THEN 1
+        ELSE 0
+    END) AS NonCashOrders
+
+FROM Ceh c
+LEFT JOIN CehProducts cp ON c.IDCeh = cp.IDCeh
+LEFT JOIN [Order] o ON cp.IDCP = o.IDCP
+    AND o.OrderDate >= @DateFrom
+    AND o.OrderDate < DATEADD(DAY, 1, @DateTo)
+LEFT JOIN Product p ON cp.IDProduct = p.IDProduct
+LEFT JOIN Discount dis ON o.IDDiscount = dis.IDDiscount
+
+GROUP BY c.IDCeh, c.NameCeh
+ORDER BY TotalRevenue DESC;
