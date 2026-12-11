@@ -1,0 +1,244 @@
+USE NabrodovTipography;
+GO
+
+-- 1. Типы продукции (добавляем, если их ещё нет)
+IF NOT EXISTS (SELECT 1 FROM ProductType WHERE NameType = N'Бумажная продукция')
+    INSERT INTO ProductType (NameType, DescType)
+    VALUES (N'Бумажная продукция', N'Изделия из бумаги');
+
+IF NOT EXISTS (SELECT 1 FROM ProductType WHERE NameType = N'Печатная продукция')
+    INSERT INTO ProductType (NameType, DescType)
+    VALUES (N'Печатная продукция', N'Печатные изделия');
+
+
+-- 2. Новые товары
+INSERT INTO Product (NameProduct, IDType, Price, Color, Material)
+SELECT N'Блокноты А5', IDType, 20, N'Белый', N'Бумага'
+FROM ProductType
+WHERE NameType = N'Бумажная продукция'
+AND NOT EXISTS (SELECT 1 FROM Product WHERE NameProduct = N'Блокноты А5');
+
+INSERT INTO Product (NameProduct, IDType, Price, Color, Material)
+SELECT N'Листовки', IDType, 3, N'Разные', N'Бумага'
+FROM ProductType
+WHERE NameType = N'Печатная продукция'
+AND NOT EXISTS (SELECT 1 FROM Product WHERE NameProduct = N'Листовки');
+
+INSERT INTO Product (NameProduct, IDType, Price, Color, Material)
+SELECT N'Плакаты', IDType, 50, N'Цветные', N'Бумага'
+FROM ProductType
+WHERE NameType = N'Печатная продукция'
+AND NOT EXISTS (SELECT 1 FROM Product WHERE NameProduct = N'Плакаты');
+
+
+-- 3. Новый цех
+IF NOT EXISTS (SELECT 1 FROM Ceh WHERE NameCeh = N'Дополнительный цех')
+    INSERT INTO Ceh (NameCeh, BossCeh, PhoneCeh)
+    VALUES (N'Дополнительный цех', N'Смирнов А.А.', N'89005554433');
+
+
+-- 4. Продукция нового цеха
+INSERT INTO CehProducts (IDCeh, IDProduct)
+SELECT c.IDCeh, p.IDProduct
+FROM Ceh c
+CROSS JOIN Product p
+WHERE c.NameCeh = N'Дополнительный цех'
+AND p.NameProduct IN (N'Блокноты А5', N'Листовки', N'Плакаты')
+AND NOT EXISTS (
+    SELECT 1 FROM CehProducts cp
+    WHERE cp.IDCeh = c.IDCeh AND cp.IDProduct = p.IDProduct
+);
+
+
+-- 5. Клиенты
+IF NOT EXISTS (SELECT 1 FROM Customer WHERE NameCustomer = N'Калинин Сергей')
+    INSERT INTO Customer (NameCustomer, AddressCustomer)
+    VALUES (N'Калинин Сергей', N'Гагарина 15');
+
+IF NOT EXISTS (SELECT 1 FROM Customer WHERE NameCustomer = N'Орлова Мария')
+    INSERT INTO Customer (NameCustomer, AddressCustomer)
+    VALUES (N'Орлова Мария', N'Советская 8');
+
+IF NOT EXISTS (SELECT 1 FROM Customer WHERE NameCustomer = N'ООО Север')
+    INSERT INTO Customer (NameCustomer, AddressCustomer)
+    VALUES (N'ООО Север', N'Заводская 20');
+
+
+-- 6. Договоры
+IF NOT EXISTS (
+    SELECT 1 FROM Dogovor d
+    JOIN Customer c ON d.IDCustomer = c.IDCustomer
+    WHERE c.NameCustomer = N'Калинин Сергей'
+      AND d.CreateDate = '2026-12-01'
+)
+    INSERT INTO Dogovor (IDCustomer, CreateDate, CompletionDate)
+    SELECT IDCustomer, '2026-12-01', '2027-01-30'
+    FROM Customer WHERE NameCustomer = N'Калинин Сергей';
+
+IF NOT EXISTS (
+    SELECT 1 FROM Dogovor d
+    JOIN Customer c ON d.IDCustomer = c.IDCustomer
+    WHERE c.NameCustomer = N'Орлова Мария'
+      AND d.CreateDate = '2026-12-02'
+)
+    INSERT INTO Dogovor (IDCustomer, CreateDate, CompletionDate)
+    SELECT IDCustomer, '2026-12-02', '2027-02-15'
+    FROM Customer WHERE NameCustomer = N'Орлова Мария';
+
+IF NOT EXISTS (
+    SELECT 1 FROM Dogovor d
+    JOIN Customer c ON d.IDCustomer = c.IDCustomer
+    WHERE c.NameCustomer = N'ООО Север'
+      AND d.CreateDate = '2026-12-03'
+)
+    INSERT INTO Dogovor (IDCustomer, CreateDate, CompletionDate)
+    SELECT IDCustomer, '2026-12-03', '2027-03-01'
+    FROM Customer WHERE NameCustomer = N'ООО Север';
+
+
+-- 7. Идентификаторы скидок
+DECLARE @Discount0 INT, @Discount5 INT, @Discount10 INT;
+
+SELECT @Discount0 = IDDiscount
+FROM Discount WHERE MinQuantity = 1 AND MaxQuantity = 499;
+
+SELECT @Discount5 = IDDiscount
+FROM Discount WHERE MinQuantity = 500 AND MaxQuantity = 999;
+
+SELECT @Discount10 = IDDiscount
+FROM Discount WHERE MinQuantity = 1000 AND MaxQuantity IS NULL;
+
+
+-- 8. Заказы Калинина
+INSERT INTO [Order]
+(IDDogovor, IDCP, IDDiscount, IDChet, Quantity, PaymentSent, OrderDate)
+SELECT d.IDDogovor, cp.IDCP, @Discount5, NULL, 600, 0, '2026-12-05'
+FROM Dogovor d
+JOIN Customer c ON d.IDCustomer = c.IDCustomer
+JOIN CehProducts cp ON cp.IDCeh = (
+    SELECT IDCeh FROM Ceh WHERE NameCeh = N'Дополнительный цех'
+)
+JOIN Product p ON cp.IDProduct = p.IDProduct
+WHERE c.NameCustomer = N'Калинин Сергей'
+AND p.NameProduct = N'Листовки'
+AND NOT EXISTS (
+    SELECT 1 FROM [Order] o
+    WHERE o.IDDogovor = d.IDDogovor AND o.OrderDate = '2026-12-05'
+);
+
+INSERT INTO [Order]
+(IDDogovor, IDCP, IDDiscount, IDChet, Quantity, PaymentSent, OrderDate)
+SELECT d.IDDogovor, cp.IDCP, @Discount10, NULL, 1000, 0, '2026-12-06'
+FROM Dogovor d
+JOIN Customer c ON d.IDCustomer = c.IDCustomer
+JOIN CehProducts cp ON cp.IDCeh = (
+    SELECT IDCeh FROM Ceh WHERE NameCeh = N'Дополнительный цех'
+)
+JOIN Product p ON cp.IDProduct = p.IDProduct
+WHERE c.NameCustomer = N'Калинин Сергей'
+AND p.NameProduct = N'Блокноты А5'
+AND NOT EXISTS (
+    SELECT 1 FROM [Order] o
+    WHERE o.IDDogovor = d.IDDogovor AND o.OrderDate = '2026-12-06'
+);
+
+
+-- 9. Заказ Орловой
+INSERT INTO [Order]
+(IDDogovor, IDCP, IDDiscount, IDChet, Quantity, PaymentSent, OrderDate)
+SELECT d.IDDogovor, cp.IDCP, @Discount0, NULL, 200, 0, '2026-12-07'
+FROM Dogovor d
+JOIN Customer c ON d.IDCustomer = c.IDCustomer
+JOIN CehProducts cp ON cp.IDCeh = (
+    SELECT IDCeh FROM Ceh WHERE NameCeh = N'Дополнительный цех'
+)
+JOIN Product p ON cp.IDProduct = p.IDProduct
+WHERE c.NameCustomer = N'Орлова Мария'
+AND p.NameProduct = N'Плакаты'
+AND NOT EXISTS (
+    SELECT 1 FROM [Order] o
+    WHERE o.IDDogovor = d.IDDogovor AND o.OrderDate = '2026-12-07'
+);
+
+
+-- 10. Заказ ООО Север
+INSERT INTO [Order]
+(IDDogovor, IDCP, IDDiscount, IDChet, Quantity, PaymentSent, OrderDate)
+SELECT d.IDDogovor, cp.IDCP, @Discount0, NULL, 300, 0, '2026-12-08'
+FROM Dogovor d
+JOIN Customer c ON d.IDCustomer = c.IDCustomer
+JOIN CehProducts cp ON cp.IDCeh = (
+    SELECT IDCeh FROM Ceh WHERE NameCeh = N'Дополнительный цех'
+)
+JOIN Product p ON cp.IDProduct = p.IDProduct
+WHERE c.NameCustomer = N'ООО Север'
+AND p.NameProduct = N'Блокноты А5'
+AND NOT EXISTS (
+    SELECT 1 FROM [Order] o
+    WHERE o.IDDogovor = d.IDDogovor AND o.OrderDate = '2026-12-08'
+);
+
+
+-- 11. Счёт по договору Калинина
+IF NOT EXISTS (
+    SELECT 1 FROM Chet
+    WHERE IDDogovor = (
+        SELECT d.IDDogovor
+        FROM Dogovor d
+        JOIN Customer c ON d.IDCustomer = c.IDCustomer
+        WHERE c.NameCustomer = N'Калинин Сергей'
+          AND d.CreateDate = '2026-12-01'
+    )
+)
+BEGIN
+    INSERT INTO Chet (IDOrder, IDDogovor, Summary, PaidAmount, ChetDate)
+    SELECT NULL, d.IDDogovor, 19710, 5000, '2026-12-09'
+    FROM Dogovor d
+    JOIN Customer c ON d.IDCustomer = c.IDCustomer
+    WHERE c.NameCustomer = N'Калинин Сергей'
+      AND d.CreateDate = '2026-12-01';
+END;
+
+
+-- 12. Отдельный счёт по заказу Орловой
+IF NOT EXISTS (
+    SELECT 1 FROM Chet
+    WHERE IDOrder = (
+        SELECT o.IDOrder
+        FROM [Order] o
+        JOIN Dogovor d ON o.IDDogovor = d.IDDogovor
+        JOIN Customer c ON d.IDCustomer = c.IDCustomer
+        WHERE c.NameCustomer = N'Орлова Мария'
+          AND o.OrderDate = '2026-12-07'
+    )
+)
+BEGIN
+    INSERT INTO Chet (IDOrder, IDDogovor, Summary, PaidAmount, ChetDate)
+    SELECT o.IDOrder, NULL, 10000, 3000, '2026-12-09'
+    FROM [Order] o
+    JOIN Dogovor d ON o.IDDogovor = d.IDDogovor
+    JOIN Customer c ON d.IDCustomer = c.IDCustomer
+    WHERE c.NameCustomer = N'Орлова Мария'
+      AND o.OrderDate = '2026-12-07';
+END;
+
+
+-- 13. Привязка заказов к счетам
+UPDATE o
+SET IDChet = c.IDChet
+FROM [Order] o
+JOIN Dogovor d ON o.IDDogovor = d.IDDogovor
+JOIN Customer cu ON d.IDCustomer = cu.IDCustomer
+JOIN Chet c ON c.IDDogovor = d.IDDogovor
+WHERE cu.NameCustomer = N'Калинин Сергей'
+  AND d.CreateDate = '2026-12-01'
+  AND o.OrderDate IN ('2026-12-05', '2026-12-06');
+
+UPDATE o
+SET IDChet = c.IDChet
+FROM [Order] o
+JOIN Chet c ON c.IDOrder = o.IDOrder
+WHERE o.OrderDate = '2026-12-07'
+  AND o.IDChet IS NULL;
+
+GO
